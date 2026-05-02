@@ -4,6 +4,8 @@ Full-stack WhatsApp-style chat demo: **React** (Vite) + **Tailwind CSS**, **Expr
 
 **Auth:** register with display **name**, **email**, **password** (**bcryptjs** on the server). **No JWT** — the session lives in **`localStorage`** (`email`, `name`, **`_id`**). The sidebar uses **`GET /users`** (**`_id`** + **`name`** only).
 
+This README explains **how to run the backend locally**, **how to run the frontend locally**, **which environment variables to set**, and **how to set up PostgreSQL** (Neon or any Postgres URL compatible with **`node-postgres`**).
+
 ## Tech stack
 
 | Area | Packages |
@@ -23,56 +25,70 @@ Full-stack WhatsApp-style chat demo: **React** (Vite) + **Tailwind CSS**, **Expr
 | [`backend/`](backend/) | REST + Socket.IO. Env: **`DATABASE_URL`**, **`PORT`**. CORS constant **`DEV_CLIENT_ORIGIN`** in [`backend/src/server.js`](backend/src/server.js). |
 | [`frontend/`](frontend/) | SPA. Env **`VITE_API_URL`** = API base (Axios + Socket.IO client). |
 
-## Quick start
+## Environment variables
+
+Copy the example files, then edit **`.env`** (never commit real secrets).
+
+### Backend (`backend/.env`)
+
+| Variable | Required | Description | Example |
+| -------- | -------- | ----------- | ------- |
+| `DATABASE_URL` | **Yes** | Full PostgreSQL connection URI the **`pg`** driver accepts. Neon usually ends with **`?sslmode=require`**. Copy from **`backend/.env.example`**. | `postgresql://user:pass@ep-xxx.region.aws.neon.tech/neondb?sslmode=require` |
+| `PORT` | No | HTTP API + Socket.IO port. Default **`5000`**. Must match **`VITE_API_URL`** on the frontend. | `5000` |
+
+See **[`backend/.env.example`](backend/.env.example)** for Neon copy/paste instructions and password encoding notes.
+
+### Frontend (`frontend/.env`)
+
+| Variable | Required | Description | Example |
+| -------- | -------- | ----------- | ------- |
+| `VITE_API_URL` | Recommended | Backend base URL (**no trailing slash**). Used by Axios and **`socket.io-client`**. Defaults to **`http://localhost:5000`** if unset. | `http://localhost:5000` |
+| `VITE_API_TIMEOUT_MS` | No | Axios timeout in milliseconds. Defaults to **`30000`**. | `30000` |
+
+See **`frontend/.env.example`**.
+
+## Database setup
+
+1. Create a Postgres database (**[Neon](https://neon.tech)** is the path documented here; free tier is enough for local dev).
+2. In Neon: open your project → **Connect** → copy the **`postgresql://…`** string (often already includes **`sslmode=require`**).
+3. Put that string on one line in **`backend/.env`**: **`DATABASE_URL=…`** (**no space** after **`=`**). Prefer Neon’s UI copy so passwords are usually pre-encoded.
+
+If you build the URI by hand and the password contains **`@ : / # ? % +`** or spaces, [percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) those characters **or** set a simpler password in Neon for local dev.
+
+**Self-hosted Postgres:** use any URI **`pg`** accepts (e.g. `postgresql://user:password@localhost:5432/your_db`). Ensure the backend can reach the host; for Neon-style SSL the app configures TLS when **`DATABASE_URL`** is not localhost (see **`backend/src/db.js`**).
+
+On first **`npm start`** in **`backend/`**, **`users`** and **`messages`** tables are created; legacy **`username`** is migrated toward **`email`** where applicable.
+
+## Run the backend locally
+
+1. **`cd backend`**
+2. Copy **`backend/.env.example`** → **`backend/.env`** and set **`DATABASE_URL`** (and **`PORT`** if not using 5000).
+3. **`npm install`**
+4. **`npm start`** — or **`npm run dev`** for **`node --watch`** (restart on file changes).
+
+**Success:** Terminal shows **`[DB] PostgreSQL ready.`** and **`API listening on http://localhost:PORT`**. If **`DATABASE_URL`** is missing or invalid you get a **`[DB]`** error at startup.
+
+## Run the frontend locally
+
+1. **`cd frontend`**
+2. Copy **`frontend/.env.example`** → **`frontend/.env`** and set **`VITE_API_URL`** to match the backend (**`http://localhost:5000`** if **`PORT=5000`**).
+3. **`npm install`**
+4. **`npm run dev`** — open the URL Vite prints (default **`http://localhost:5173`**).
+
+Keep the backend running in another terminal; register or log in, then use chat.
+
+## Quick reference (both apps)
 
 Use **two terminals** (backend first).
 
-| Step | Where | What to run |
-| ---- | ----- | ----------- |
-| 1 | `backend/` | Copy [`.env.example`](backend/.env.example) → `.env`, set **`DATABASE_URL`** → `npm install` → `npm start` (or `npm run dev` with watch). |
-| 2 | `frontend/` | Copy [`.env.example`](frontend/.env.example) → `.env`, `VITE_API_URL=http://localhost:5000` → `npm install` → **`npm run dev`**. |
+| Step | Where | Commands |
+| ---- | ----- | -------- |
+| 1 | **`backend/`** | `.env` with **`DATABASE_URL`** → **`npm install`** → **`npm start`** |
+| 2 | **`frontend/`** | `.env` with **`VITE_API_URL=http://localhost:5000`** (or your **`PORT`**) → **`npm install`** → **`npm run dev`** |
 
-**Expected:** Backend logs `[DB] PostgreSQL ready.` and `API listening on http://localhost:5000`; Vite shows **`http://localhost:5173`**. Sign up or log in, pick a peer, chat.
+---
 
-## Backend setup
-
-1. `cd backend`
-2. Copy **`backend/.env.example`** → **`backend/.env`**
-3. Set variables:
-
-| Variable | Notes |
-| -------- | ----- |
-| `DATABASE_URL` | Neon or local Postgres. Neon URIs normally include **`?sslmode=require`**. |
-| `PORT` | Default **5000**; **`VITE_API_URL`** must match (**`http://localhost:<PORT>`**). |
-
-**Neon URL**
-
-1. [Neon Console](https://console.neon.tech) → project → **Connect** / connection string.
-2. Paste one line after **`DATABASE_URL=`** (no space after **`=`**). Prefer Neon’s pasted string so the password is already encoded.
-3. Password with **`@ : / # ? % +`** or spaces must be [percent-encoded](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding), or use a simpler Neon password.
-
-**Scripts:** `npm start` → `node src/server.js` · `npm run dev` → `node --watch src/server.js`
-
-On boot, tables **`users`** and **`messages`** are created if missing; legacy **`username`** column is migrated toward **`email`** when present.
-
-## Frontend setup
-
-1. `cd frontend`
-2. **`frontend/.env.example`** → **`frontend/.env`**
-3. API base URL:
-
-```env
-VITE_API_URL=http://localhost:5000
-
-# Optional (default 30000)
-# VITE_API_TIMEOUT_MS=30000
-```
-
-If **`VITE_API_URL`** is empty, [`frontend/src/config/api.js`](frontend/src/config/api.js) defaults to **`http://localhost:5000`**.
-
-4. **`npm install`** · **`npm run dev`** → open **`http://localhost:5173`**
-
-Production-style check: **`npm run build`** then **`npm run preview`** — update backend **`DEV_CLIENT_ORIGIN`** to match preview origin/port if it is not `:5173`.
+**Production build preview (optional):** **`cd frontend`** → **`npm run build`** → **`npm run preview`** — if the preview origin is not **`http://localhost:5173`**, change **`DEV_CLIENT_ORIGIN`** in [`backend/src/server.js`](backend/src/server.js) to match.
 
 ## CORS and Socket.IO (dev)
 
